@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Тише — карта тишины города</title>
+<style>
+:root{--bg:#0E1F18;--card:#15302A;--card2:#1C3B33;--ink:#F2F5EE;--mute:#9FB3A8;--mint:#9EE2C5;--amber:#F2C14E;--red:#F0654E;--line:#264A40}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;width:100%;overflow-x:hidden;background:var(--bg);color:var(--ink);font-family:Inter,-apple-system,"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased}
+body{display:flex;justify-content:center}
+#app{position:relative;width:100%;max-width:430px;min-width:320px;min-height:100vh;display:flex;flex-direction:column;overflow:hidden}
+section.screen{display:none;flex:1;flex-direction:column;padding:56px 20px 96px}
+section.screen.active{display:flex}
+h1{font-size:34px;line-height:1.05;letter-spacing:-.02em;font-weight:700}
+h2{font-size:22px;line-height:1.15;font-weight:700;letter-spacing:-.01em}
+p{font-size:15px;line-height:1.45;color:var(--mute)}
+.brand{font-family:Unbounded,Inter,sans-serif;font-weight:700;letter-spacing:-.02em}
+.btn{display:block;text-decoration:none;width:100%;padding:16px;border:0;border-radius:16px;background:var(--mint);color:#0E1F18;font:700 16px Inter,sans-serif;text-align:center;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
+.row{display:flex;gap:10px;align-items:center}
+.card{background:var(--card);border-radius:18px;padding:16px}
+.tag{display:inline-block;padding:6px 10px;border-radius:999px;background:var(--card2);color:var(--ink);font-size:12px;font-weight:600;margin:0 6px 6px 0}
+.db{font-variant-numeric:tabular-nums}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:999px;font-size:12px;font-weight:700}
+.q{background:rgba(158,226,197,.18);color:var(--mint)} .m{background:rgba(242,193,78,.18);color:var(--amber)} .l{background:rgba(240,101,78,.18);color:var(--red)}
+/* tabs */
+nav.tabs{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:space-around;padding:12px 10px 28px;background:linear-gradient(180deg,rgba(14,31,24,0) 0%,var(--bg) 35%)}
+nav.tabs a{flex:1;text-align:center;color:var(--mute);font-size:11px;font-weight:600;text-decoration:none}
+nav.tabs a.on{color:var(--mint)}
+nav.tabs svg{display:block;margin:0 auto 4px;width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+/* map */
+.map{position:relative;border-radius:22px;overflow:hidden;background:#122A22;height:430px}
+.map svg{width:100%;height:100%;display:block}
+.search{position:absolute;top:12px;left:12px;right:12px;background:rgba(14,31,24,.85);backdrop-filter:blur(8px);border-radius:14px;padding:12px 14px;font-size:14px;color:var(--ink);display:flex;gap:10px;align-items:center}
+.marker{font:700 12px Inter,sans-serif;fill:#0E1F18}
+.sheet{margin-top:-28px;position:relative;z-index:2}
+.gauge{position:relative;width:260px;height:260px;margin:12px auto;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-direction:column;background:conic-gradient(var(--mint) 0deg,var(--mint) var(--deg,170deg),#1C3B33 var(--deg,170deg))}
+.gauge::before{content:"";position:absolute;inset:16px;border-radius:50%;background:var(--bg)}
+.gauge .big{position:relative;font-size:64px;font-weight:700;letter-spacing:-.03em;line-height:1}
+.gauge .lab{position:relative;color:var(--mute);font-size:14px}
+.bars{display:flex;align-items:flex-end;gap:5px;height:90px;margin:12px 0 6px}
+.bars i{flex:1;background:var(--line);border-radius:4px 4px 0 0}
+.bars i.now{background:var(--mint)}
+.scale{display:flex;justify-content:space-between;font-size:11px;color:var(--mute)}
+.legend{display:flex;gap:14px;font-size:12px;color:var(--mute);margin-top:10px}
+.legend b{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:middle}
+.stat{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stat .card b{display:block;font-size:30px;letter-spacing:-.02em}
+.stat .card span{font-size:12px;color:var(--mute)}
+.onb li{list-style:none;padding:12px 0;border-top:1px solid var(--line);font-size:15px;color:var(--ink);display:flex;gap:12px}
+.onb li em{font-style:normal;color:var(--mint);font-weight:700;min-width:22px}
+.route-opt{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-radius:16px;border:1.5px solid var(--line);margin-top:10px}
+.route-opt.sel{border-color:var(--mint);background:rgba(158,226,197,.08)}
+.status{position:absolute;top:0;left:0;right:0;height:48px;display:flex;justify-content:space-between;align-items:center;padding:0 24px;font-size:14px;font-weight:600}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--mint);margin-right:6px}
+</style>
+</head>
+<body style="width:100%">
+<div id="app">
+<div class="status"><span>9:41</span><span>●●● ◔</span></div>
+
+<!-- 1. ОНБОРДИНГ -->
+<section class="screen" id="s-onboarding">
+  <div style="flex:1;display:flex;flex-direction:column;justify-content:center">
+    <div class="brand" style="font-size:72px;line-height:1">Тише</div>
+    <p style="font-size:18px;color:var(--ink);margin:14px 0 36px">Карта тишины города. Найдите тихое место рядом — за минуту.</p>
+    <ul class="onb">
+      <li><em>01</em>Телефон измеряет уровень шума вокруг — звук не записывается, только децибелы.</li>
+      <li><em>02</em>Замеры тысяч людей складываются в живую карту тишины.</li>
+      <li><em>03</em>Приложение ведёт в ближайший тихий двор, сквер или кафе — и строит тихий маршрут.</li>
+    </ul>
+  </div>
+  <a class="btn" href="?screen=map">Найти тишину рядом</a>
+  <a class="btn ghost" style="margin-top:10px" href="?screen=measure">Сначала измерить шум</a>
+</section>
+
+<!-- 2. КАРТА -->
+<section class="screen" id="s-map">
+  <div class="map">
+    <svg viewBox="0 0 390 430" id="hexmap"></svg>
+    <div class="search"><span>⌕</span><span>Тихое место в 10 минутах пешком</span></div>
+  </div>
+  <div class="legend"><span><b style="background:#9EE2C5"></b>до 45 дБ · тихо</span><span><b style="background:#F2C14E"></b>45–60 · умеренно</span><span><b style="background:#F0654E"></b>60+ · шумно</span></div>
+  <div class="card sheet" style="margin-top:14px">
+    <div class="row" style="justify-content:space-between"><h2>Сквер у Чистых прудов</h2><span class="pill q">38 дБ</span></div>
+    <p style="margin-top:6px">6 минут пешком · скамейки · без машин · тише всего в 7–9 утра</p>
+    <div class="row" style="margin-top:14px"><a class="btn" href="?screen=place" style="flex:1">Открыть</a><a class="btn ghost" href="?screen=route" style="flex:1">Тихий маршрут</a></div>
+  </div>
+</section>
+
+<!-- 3. МЕСТО -->
+<section class="screen" id="s-place">
+  <p style="font-size:12px;letter-spacing:.12em;text-transform:uppercase">Сквер · Басманный район</p>
+  <h1 style="margin-top:8px">Сквер у Чистых прудов</h1>
+  <div class="row" style="margin:14px 0 18px"><span class="pill q">● сейчас 38 дБ</span><span class="pill q">как в библиотеке</span></div>
+  <div class="card">
+    <div class="row" style="justify-content:space-between"><b>Шум по часам</b><span style="font-size:12px;color:var(--mute)">среднее за 30 дней · 412 замеров</span></div>
+    <div class="bars" id="bars"></div>
+    <div class="scale"><span>6:00</span><span>9:00</span><span>12:00</span><span>15:00</span><span>18:00</span><span>21:00</span></div>
+  </div>
+  <div style="margin:16px 0"><span class="tag">скамейки</span><span class="tag">без машин</span><span class="tag">вода рядом</span><span class="tag">тень</span><span class="tag">Wi-Fi нет — и хорошо</span></div>
+  <div class="card"><b>Тише всего</b><p style="margin-top:4px">7:00–9:00 и после 21:00. Самый шумный час — 18:00, когда на бульваре много людей.</p></div>
+  <div style="flex:1"></div>
+  <a class="btn" href="?screen=route">Построить тихий маршрут · 6 мин</a>
+</section>
+
+<!-- 4. ИЗМЕРИТЬ -->
+<section class="screen" id="s-measure">
+  <h2>Сколько шума вокруг?</h2>
+  <p style="margin-top:6px">Звук не записывается. Приложение считает только уровень в децибелах.</p>
+  <div class="gauge" id="gauge"><div class="big db" id="dbval">47</div><div class="lab">дБ · спокойно</div></div>
+  <div class="scale"><span>30 библиотека</span><span>50 разговор</span><span>70 улица</span><span>90 метро</span></div>
+  <div class="card" style="margin-top:18px"><div class="row" style="justify-content:space-between"><b>Здесь обычно</b><span class="pill m">52 дБ</span></div><p style="margin-top:4px">Сейчас тише обычного на 5 дБ. Ваш замер уточнит карту для всех.</p></div>
+  <div style="flex:1"></div>
+  <button class="btn" id="startbtn">Измерить 10 секунд</button>
+  <a class="btn ghost" style="margin-top:10px" href="?screen=map">Добавить замер на карту</a>
+</section>
+
+<!-- 5. МАРШРУТ -->
+<section class="screen" id="s-route">
+  <div class="map" style="height:360px"><svg viewBox="0 0 390 360" id="routemap"></svg><div class="search"><span>⇢</span><span>Домой · Покровка, 24</span></div></div>
+  <div class="route-opt"><div><b>Быстрый</b><p>по Мясницкой · 12 мин</p></div><span class="pill l">68 дБ</span></div>
+  <div class="route-opt sel"><div><b>Тихий</b><p>дворами и бульваром · 15 мин</p></div><span class="pill q">44 дБ</span></div>
+  <p style="margin-top:12px">Тихий маршрут длиннее на 3 минуты, но в 1,7 раза тише. Шум считается по замерам за последний час.</p>
+  <div style="flex:1"></div>
+  <a class="btn" href="?screen=profile">Идти тихим маршрутом</a>
+</section>
+
+<!-- 6. ПРОФИЛЬ -->
+<section class="screen" id="s-profile">
+  <h2>Ваша тишина</h2>
+  <p style="margin-top:6px">Неделя 10–16 ноября</p>
+  <div class="stat" style="margin-top:16px">
+    <div class="card"><b>6,5 ч</b><span>провели в тихих местах</span></div>
+    <div class="card"><b>23</b><span>замера на карту</span></div>
+    <div class="card"><b>−9 дБ</b><span>тише, чем ваш обычный маршрут</span></div>
+    <div class="card"><b>4</b><span>новых тихих места открыто</span></div>
+  </div>
+  <div class="card" style="margin-top:12px"><b>Ваш самый тихий час</b><p style="margin-top:4px">Вторник, 7:40, двор на Покровке — 29 дБ. Тише, чем в читальном зале.</p></div>
+  <div class="card" style="margin-top:12px;border:1.5px solid var(--mint)"><b style="color:var(--mint)">Хранитель тишины</b><p style="margin-top:4px">Ваши замеры помогли 1 240 людям найти тихое место.</p></div>
+</section>
+
+<nav class="tabs">
+  <a href="?screen=map" data-s="map"><svg viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></svg>Карта</a>
+  <a href="?screen=route" data-s="route"><svg viewBox="0 0 24 24"><circle cx="6" cy="18" r="2"/><circle cx="18" cy="6" r="2"/><path d="M8 18h5a4 4 0 0 0 0-8H11a4 4 0 0 1 0-8h5"/></svg>Маршрут</a>
+  <a href="?screen=measure" data-s="measure"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Измерить</a>
+  <a href="?screen=profile" data-s="profile"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Профиль</a>
+</nav>
+</div>
+
+<script>
+// ---------- навигация по экранам: ?screen=map | place | measure | route | profile | onboarding ----------
+const params=new URLSearchParams(location.search);
+const screen=params.get('screen')||'onboarding';
+document.querySelectorAll('section.screen').forEach(s=>s.classList.toggle('active', s.id==='s-'+screen));
+document.querySelectorAll('nav.tabs a').forEach(a=>a.classList.toggle('on', a.dataset.s===screen));
+if(screen==='onboarding') document.querySelector('nav.tabs').style.display='none';
+
+// ---------- карта: сетка шестиугольников с уровнем шума ----------
+function hex(cx,cy,r){const p=[];for(let i=0;i<6;i++){const a=Math.PI/3*i+Math.PI/6;p.push((cx+r*Math.cos(a)).toFixed(1)+','+(cy+r*Math.sin(a)).toFixed(1));}return p.join(' ');}
+function col(db){return db<45?'#9EE2C5':db<60?'#F2C14E':'#F0654E';}
+function seeded(n){let x=Math.sin(n*9301+49297)*233280;return x-Math.floor(x);}
+function drawHexMap(svgId,W,H,withRoutes){
+  const svg=document.getElementById(svgId); if(!svg) return;
+  const r=18, dx=r*Math.sqrt(3), dy=r*1.5; let out='';
+  // «улицы» — шумные линии, «бульвар» — тихая полоса
+  const streets=[{x:0,y:120,x2:390,y2:60},{x:250,y:0,x2:330,y2:430},{x:0,y:330,x2:390,y2:300}];
+  let k=0;
+  for(let y=-r;y<H+r;y+=dy){const off=(Math.round(y/dy)%2)?dx/2:0;
+    for(let x=-r+off;x<W+r;x+=dx){k++;
+      let db=34+seeded(k)*22;                       // базовый фон 34–56
+      for(const s of streets){const d=Math.abs((s.y2-s.y)*x-(s.x2-s.x)*y+s.x2*s.y-s.y2*s.x)/Math.hypot(s.x2-s.x,s.y2-s.y); if(d<22) db+=(22-d)*1.4;}
+      if(Math.hypot(x-150,y-230)<70) db-=10;        // сквер — тихо
+      out+=`<polygon points="${hex(x,y,r-1)}" fill="${col(db)}" opacity="${db<45?.55:db<60?.35:.5}"/>`;
+    }}
+  // подписи
+  out+=`<text x="20" y="100" fill="#F2F5EE" font-size="11" font-family="Inter,sans-serif" opacity=".8">Мясницкая улица</text>`;
+  out+=`<text x="116" y="270" fill="#F2F5EE" font-size="11" font-family="Inter,sans-serif" opacity=".8">Чистопрудный бульвар</text>`;
+  if(withRoutes){
+    out+=`<path d="M40 380 L250 300 L330 120" fill="none" stroke="#F0654E" stroke-width="5" stroke-linecap="round" stroke-dasharray="2 9"/>`;
+    out+=`<path d="M40 380 C 90 330, 120 300, 150 240 S 240 170, 330 120" fill="none" stroke="#9EE2C5" stroke-width="6" stroke-linecap="round"/>`;
+    out+=`<circle cx="40" cy="380" r="8" fill="#F2F5EE"/><circle cx="330" cy="120" r="8" fill="#9EE2C5" stroke="#0E1F18" stroke-width="3"/>`;
+  } else {
+    const marks=[[150,230,'38'],[70,330,'31'],[300,380,'42']];
+    for(const [x,y,v] of marks){out+=`<g><rect x="${x-22}" y="${y-30}" width="44" height="24" rx="12" fill="#9EE2C5"/><text class="marker" x="${x}" y="${y-13}" text-anchor="middle">${v} дБ</text><circle cx="${x}" cy="${y}" r="5" fill="#9EE2C5" stroke="#0E1F18" stroke-width="2"/></g>`;}
+    out+=`<circle cx="210" cy="150" r="9" fill="#F2F5EE" stroke="#0E1F18" stroke-width="3"/><circle cx="210" cy="150" r="22" fill="none" stroke="#F2F5EE" opacity=".35"/>`;
+  }
+  svg.innerHTML=out;
+}
+drawHexMap('hexmap',390,430,false); drawHexMap('routemap',390,360,true);
+
+// ---------- график по часам ----------
+const bars=document.getElementById('bars');
+if(bars){const vals=[31,33,36,40,46,52,55,54,50,49,51,56,60,58,52,48,44,40,36,33];
+  bars.innerHTML=vals.map((v,i)=>`<i style="height:${(v-25)*2.2}px" class="${i===6?'now':''}" title="${v} дБ"></i>`).join('');}
+
+// ---------- измеритель: Web Audio API, только уровень, без записи ----------
+const btn=document.getElementById('startbtn');
+let demo=parseFloat(params.get('db'))||47; setGauge(demo);
+function setGauge(db){const g=document.getElementById('gauge'); if(!g) return; db=Math.max(20,Math.min(100,db));
+  document.getElementById('dbval').textContent=Math.round(db);
+  g.style.setProperty('--deg', ((db-20)/80*360)+'deg');
+  g.querySelector('.lab').textContent='дБ · '+(db<40?'очень тихо':db<50?'спокойно':db<65?'умеренно':db<80?'шумно':'очень шумно');}
+if(btn) btn.addEventListener('click', async ()=>{
+  try{
+    const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+    const ctx=new (window.AudioContext||window.webkitAudioContext)(); const src=ctx.createMediaStreamSource(stream);
+    const an=ctx.createAnalyser(); an.fftSize=2048; src.connect(an); const buf=new Float32Array(an.fftSize);
+    btn.textContent='Измеряю…'; let n=0, sum=0;
+    const t=setInterval(()=>{an.getFloatTimeDomainData(buf); let s=0; for(const v of buf) s+=v*v; const rms=Math.sqrt(s/buf.length);
+      const db=20*Math.log10(rms||1e-6)+94;          // приблизительная калибровка для микрофона телефона
+      setGauge(db); sum+=db; n++;
+      if(n>=20){clearInterval(t); stream.getTracks().forEach(tr=>tr.stop()); btn.textContent='Готово: '+Math.round(sum/n)+' дБ · измерить ещё раз';}
+    },500);
+  }catch(e){ // нет доступа к микрофону — демонстрационный режим
+    btn.textContent='Измеряю…'; let n=0; const t=setInterval(()=>{setGauge(44+Math.random()*8); if(++n>=20){clearInterval(t); btn.textContent='Готово: 47 дБ · измерить ещё раз';}},500);
+  }
+});
+</script>
+</body>
+</html>
